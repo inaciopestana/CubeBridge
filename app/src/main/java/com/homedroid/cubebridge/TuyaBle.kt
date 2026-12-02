@@ -131,9 +131,13 @@ class TuyaBle(
         val g = gatt ?: return "gatt nulo"
         if (!g.discoverServices()) return "discoverServices falhou"
         if (!expect("services", 10000)) return "serviços não descobertos"
-        val svc = g.getService(SERVICE) ?: return "serviço Tuya (A201) não encontrado — MAC errado?"
-        val nc = svc.getCharacteristic(CH_NOTIFY) ?: return "característica de notificação não encontrada"
-        val wc = svc.getCharacteristic(CH_WRITE) ?: return "característica de escrita não encontrada"
+        // As características 2b10/2b11 ficam num serviço (geralmente 0x1910); procuramos em todos.
+        val nc = findChar(g, CH_NOTIFY)
+        val wc = findChar(g, CH_WRITE)
+        if (nc == null || wc == null) {
+            AppLog.add("BLE: serviços do aparelho: " + g.services.joinToString { it.uuid.toString().substring(4, 8) })
+            return "características Tuya 2b10/2b11 não encontradas — MAC errado?"
+        }
         writeChar = wc
         wc.writeType = if ((wc.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0)
             BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE else BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
@@ -167,6 +171,14 @@ class TuyaBle(
         val dps = byteArrayOf(dpId.toByte(), DT_BOOL.toByte(), 1, if (value) 1 else 0)
         request(0x0002, dps, 5, sk, 3000)
         return "ok"
+    }
+
+    private fun findChar(g: BluetoothGatt, u: UUID): BluetoothGattCharacteristic? {
+        for (svc in g.services) {
+            val c = svc.getCharacteristic(u)
+            if (c != null) return c
+        }
+        return null
     }
 
     private fun closeGatt() {
