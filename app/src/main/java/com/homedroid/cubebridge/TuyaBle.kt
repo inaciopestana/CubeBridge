@@ -384,36 +384,53 @@ object BleWorker {
 
 @SuppressLint("MissingPermission")
 object BleScan {
-    fun run(ctx: Context, secs: Long = 8) {
+    private class Seen(val name: String, var rssi: Int, var tuya: Boolean)
+
+    fun run(ctx: Context, secs: Long = 10) {
+        Shell.su("pm grant ${ctx.packageName} android.permission.ACCESS_FINE_LOCATION")
+        val granted = ctx.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as android.location.LocationManager
+        val locOn = try { lm.isLocationEnabled } catch (_: Exception) { true }
+        AppLog.add("scan: permissão localização=${if (granted) "ok" else "NEGADA"}, localização do sistema=${if (locOn) "ligada" else "DESLIGADA"}")
         val adapter = BluetoothAdapter.getDefaultAdapter()
         val sc = adapter?.bluetoothLeScanner
         if (sc == null) {
             AppLog.add("scan: Bluetooth desligado ou indisponível")
             return
         }
-        AppLog.add("scan BLE por ${secs}s...")
-        val seen = HashSet<String>()
-        val all = HashSet<String>()
+        AppLog.add("scan BLE por ${secs}s... (Smart Life fechado em todos os celulares?)")
+        val seen = HashMap<String, Seen>()
         val cb = object : ScanCallback() {
             override fun onScanResult(callbackType: Int, r: ScanResult) {
                 val addr = r.device.address
-                all.add(addr)
                 val rec = r.scanRecord
                 val byUuid = rec?.serviceUuids?.any { it.uuid == TuyaBle.SERVICE } == true
                 val byData = rec?.serviceData?.containsKey(ParcelUuid(TuyaBle.SERVICE)) == true
                 val name = rec?.deviceName ?: r.device.name ?: ""
-                if ((byUuid || byData || name.startsWith("TY")) && seen.add(addr)) {
-                    AppLog.add("BLE Tuya: $addr  \"$name\"  rssi=${r.rssi}")
-                }
+                val tuya = byUuid || byData || name.startsWith("TY")
+                val cur = seen[addr]
+                if (cur == null) seen[addr] = Seen(name, r.rssi, tuya)
+                else { if (r.rssi > cur.rssi) cur.rssi = r.rssi; if (tuya) cur.tuya = true }
             }
 
             override fun onScanFailed(errorCode: Int) {
-                AppLog.add("scan falhou ($errorCode): permissão de localização concedida e localização ligada?")
+                AppLog.add("scan falhou (código $errorCode)")
             }
         }
         sc.startScan(cb)
         try { Thread.sleep(secs * 1000) } catch (_: InterruptedException) {}
         sc.stopScan(cb)
-        AppLog.add("scan terminou: ${seen.size} Tuya de ${all.size} dispositivos BLE")
+        val tuyaList = seen.filter { it.value.tuya }
+        AppLog.add("scan terminou: ${tuyaList.size} Tuya de ${seen.size} dispositivos BLE")
+        for ((a, v) in tuyaList.entries.sortedByDescending { it.value.rssi }) {
+            AppLog.add("BLE Tuya: $a  \"${v.name}\"  rssi=${v.rssi}")
+        }
+        if (tuyaList.isEmpty()) {
+            AppLog.add("nenhum Tuya; os mais fortes:")
+            for ((a, v) in seen.entries.sortedByDescending { it.value.rssi }.take(12)) {
+                AppLog.add("  $a  \"${v.name}\"  rssi=${v.rssi}")
+            }
+        }
     }
 }
