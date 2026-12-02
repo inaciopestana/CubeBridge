@@ -54,6 +54,7 @@ class BridgeService : Service() {
         val doze = Shell.su("dumpsys deviceidle whitelist +$packageName")
         AppLog.add("root/doze: " + doze.take(100).ifEmpty { "ok" })
         val prefs = Prefs(this)
+        Shell.su("pm grant $packageName android.permission.ACCESS_FINE_LOCATION")
         while (running) {
             val now = localIp()
             if (now != ip) {
@@ -62,7 +63,7 @@ class BridgeService : Service() {
                 ip = now
                 if (now != null) {
                     AppLog.add("IP da LAN: $now")
-                    core = BridgeCore(prefs, now).also { it.start() }
+                    core = BridgeCore(applicationContext, prefs, now).also { it.start() }
                 } else {
                     AppLog.add("sem Wi-Fi/Ethernet")
                 }

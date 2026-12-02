@@ -6,6 +6,7 @@ import android.graphics.Typeface
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
@@ -24,6 +25,13 @@ class MainActivity : Activity() {
     private lateinit var logView: TextView
     private lateinit var nameEt: EditText
     private lateinit var cmdEt: EditText
+    private lateinit var macEt: EditText
+    private lateinit var devIdEt: EditText
+    private lateinit var keyEt: EditText
+    private lateinit var uuidEt: EditText
+    private lateinit var dpEt: EditText
+    private lateinit var bleCb: CheckBox
+    private lateinit var offCb: CheckBox
     private lateinit var toggle: Button
 
     private val handler = Handler(Looper.getMainLooper())
@@ -45,21 +53,60 @@ class MainActivity : Activity() {
             setPadding(dp(16), dp(16), dp(16), dp(16))
         }
         fun add(v: View) = col.addView(v, LinearLayout.LayoutParams(-1, -2))
+        fun label(t: String) = add(TextView(this).apply { text = t; textSize = 12f; setPadding(0, dp(8), 0, 0) })
+        fun field(value: String, mono: Boolean = true): EditText {
+            val e = EditText(this).apply {
+                setText(value)
+                setSingleLine(true)
+                textSize = 13f
+                if (mono) typeface = Typeface.MONOSPACE
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            }
+            add(e)
+            return e
+        }
 
         status = TextView(this).apply { textSize = 16f }
         add(status)
 
-        add(TextView(this).apply { text = "\nNome do dispositivo na Alexa"; textSize = 12f })
-        nameEt = EditText(this).apply {
-            setText(prefs.name)
-            setSingleLine(true)
-        }
-        add(nameEt)
+        label("Nome do dispositivo na Alexa")
+        nameEt = field(prefs.name, mono = false)
 
-        add(TextView(this).apply {
-            text = "Comando root ao acionar (variável STATE = on/off)"
-            textSize = 12f
+        label("— Cube via Bluetooth (Tuya BLE) —")
+        bleCb = CheckBox(this).apply {
+            text = "Usar BLE direto (em vez do comando shell)"
+            isChecked = prefs.useBle
+        }
+        add(bleCb)
+        offCb = CheckBox(this).apply {
+            text = "Apertar também ao DESLIGAR"
+            isChecked = prefs.pressOff
+        }
+        add(offCb)
+        label("MAC BLE do Cube (use Escanear)")
+        macEt = field(prefs.bleMac)
+        label("device_id (Tuya IoT)")
+        devIdEt = field(prefs.devId)
+        label("local_key (Tuya IoT)")
+        keyEt = field(prefs.localKey)
+        label("uuid (Tuya IoT)")
+        uuidEt = field(prefs.devUuid)
+        label("DP do aperto (CubeTouch II = 1)")
+        dpEt = field(prefs.dpId.toString())
+
+        add(Button(this).apply {
+            text = "Escanear BLE (8 s)"
+            setOnClickListener { BleWorker.scan(this@MainActivity) }
         })
+        add(Button(this).apply {
+            text = "Testar BLE agora"
+            setOnClickListener {
+                saveCfg()
+                BleWorker.press(this@MainActivity, prefs, true)
+            }
+        })
+
+        label("— Modo shell (root) —")
         cmdEt = EditText(this).apply {
             setText(prefs.command)
             minLines = 3
@@ -68,6 +115,18 @@ class MainActivity : Activity() {
             textSize = 13f
         }
         add(cmdEt)
+        add(Button(this).apply {
+            text = "Testar comando shell"
+            setOnClickListener {
+                saveCfg()
+                val cmd = prefs.command
+                thread(isDaemon = true) {
+                    AppLog.add("teste manual...")
+                    val r = Shell.su("STATE=on; $cmd")
+                    AppLog.add("teste terminou" + if (r.isNotEmpty()) ": " + r.take(300) else "")
+                }
+            }
+        })
 
         add(Button(this).apply {
             text = "Salvar"
@@ -84,26 +143,13 @@ class MainActivity : Activity() {
         }
         add(toggle)
 
-        add(Button(this).apply {
-            text = "Testar comando agora"
-            setOnClickListener {
-                saveCfg()
-                val cmd = prefs.command
-                thread(isDaemon = true) {
-                    AppLog.add("teste manual...")
-                    val r = Shell.su("STATE=on; $cmd")
-                    AppLog.add("teste terminou" + if (r.isNotEmpty()) ": " + r.take(300) else "")
-                }
-            }
-        })
-
         add(CheckBox(this).apply {
             text = "Iniciar automaticamente no boot"
             isChecked = prefs.autostart
             setOnCheckedChangeListener { _, c -> prefs.autostart = c }
         })
 
-        add(TextView(this).apply { text = "\nLog"; textSize = 12f })
+        label("Log")
         logView = TextView(this).apply {
             typeface = Typeface.MONOSPACE
             textSize = 12f
@@ -118,6 +164,13 @@ class MainActivity : Activity() {
         val n = nameEt.text.toString().trim()
         prefs.name = if (n.isEmpty()) "Cubo" else n
         prefs.command = cmdEt.text.toString()
+        prefs.useBle = bleCb.isChecked
+        prefs.pressOff = offCb.isChecked
+        prefs.bleMac = macEt.text.toString().trim()
+        prefs.devId = devIdEt.text.toString().trim()
+        prefs.localKey = keyEt.text.toString().trim()
+        prefs.devUuid = uuidEt.text.toString().trim()
+        prefs.dpId = dpEt.text.toString().trim().toIntOrNull() ?: 1
     }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
@@ -139,6 +192,7 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
+        saveCfg()
         handler.removeCallbacks(tick)
         super.onPause()
     }

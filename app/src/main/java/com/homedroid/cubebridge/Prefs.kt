@@ -6,19 +6,48 @@ import java.util.Random
 class Prefs(ctx: Context) {
     private val sp = ctx.applicationContext.getSharedPreferences("cfg", Context.MODE_PRIVATE)
 
+    private fun str(k: String, def: String) = sp.getString(k, def) ?: def
+    private fun put(k: String, v: String) { sp.edit().putString(k, v).apply() }
+
     /** Nome do dispositivo como a Alexa vai enxergar. */
     var name: String
-        get() = sp.getString("name", "Cubo") ?: "Cubo"
-        set(v) { sp.edit().putString("name", v).apply() }
+        get() = str("name", "Cubo")
+        set(v) = put("name", v)
 
-    /** Comando shell executado como root quando a Alexa liga/desliga. */
+    /** Comando shell executado como root quando a Alexa liga/desliga (modo shell). */
     var command: String
-        get() = sp.getString("cmd", DEFAULT_CMD) ?: DEFAULT_CMD
-        set(v) { sp.edit().putString("cmd", v).apply() }
+        get() = str("cmd", DEFAULT_CMD)
+        set(v) = put("cmd", v)
 
     var autostart: Boolean
         get() = sp.getBoolean("autostart", false)
         set(v) { sp.edit().putBoolean("autostart", v).apply() }
+
+    // ---- Cube via BLE direto (protocolo Tuya BLE) ----
+    var useBle: Boolean
+        get() = sp.getBoolean("useBle", false)
+        set(v) { sp.edit().putBoolean("useBle", v).apply() }
+
+    /** Também aperta o Cube quando a Alexa manda DESLIGAR. */
+    var pressOff: Boolean
+        get() = sp.getBoolean("pressOff", true)
+        set(v) { sp.edit().putBoolean("pressOff", v).apply() }
+
+    var bleMac: String
+        get() = str("bleMac", "")
+        set(v) = put("bleMac", v)
+    var devId: String
+        get() = str("devId", "")
+        set(v) = put("devId", v)
+    var localKey: String
+        get() = str("localKey", "")
+        set(v) = put("localKey", v)
+    var devUuid: String
+        get() = str("devUuid", "")
+        set(v) = put("devUuid", v)
+    var dpId: Int
+        get() = sp.getInt("dpId", 1)
+        set(v) { sp.edit().putInt("dpId", v).apply() }
 
     private val suffix: String
         get() {

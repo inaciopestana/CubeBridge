@@ -31,3 +31,20 @@ curl -X PUT http://IP_DO_S9/api/x/lights/1/state -d '{"on":true}'
 - Diga "descobrir dispositivos" direto na Echo (não só pelo app).
 - Veja o log do app: deve aparecer "busca SSDP de <IP da Echo>". Se não aparece, o multicast não chega ao S9.
 - Parar o serviço remove a regra do iptables.
+
+## Acionar o CubeTouch II direto por Bluetooth (BLE)
+O app fala o protocolo Tuya BLE (o mesmo da integração ha_tuya_ble do Home Assistant). Precisa de 4 dados do Cube:
+
+1. **Tuya IoT** (iot.tuya.com, conta gratuita) → *Cloud → Development → Create Cloud Project* (Smart Home; data center do seu país).
+2. Na aba *Devices* do projeto → *Link App Account* → leia o QR com o app Smart Life (Eu → ícone de scan).
+   Em *Service API* assine **IoT Core** e **Authorization Token Management**.
+3. Ainda em *Devices* aparece o Cube. Copie o **Device ID**. Em *API Explorer* rode
+   `GET /v1.0/devices/{device_id}` e copie `local_key` e `uuid` da resposta.
+4. No app: marque **Usar BLE direto**, preencha device_id / local_key / uuid, deixe DP = 1,
+   ligue a localização do celular e toque em **Escanear BLE** (o log mostra "BLE Tuya: AA:BB:...").
+   Copie o MAC do Cube para o campo e toque em **Salvar** → **Testar BLE agora**.
+
+Notas:
+- O Cube aceita **uma conexão BLE por vez**: o S9 só conecta quando o Smart Life (em qualquer celular) não está conectado a ele.
+- O S9 precisa ficar a poucos metros do Cube.
+- No modo "clique" do CubeTouch (padrão), qualquer liga/desliga aperta o botão uma vez.

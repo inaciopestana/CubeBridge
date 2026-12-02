@@ -24,7 +24,7 @@ import kotlin.concurrent.thread
  *  - HTTP (porta 8283, redirecionada da 80 por iptables) serve /description.xml e a API /api/...
  * Expõe UMA "tomada" (On/off plug-in unit) cujo liga/desliga roda o comando root das preferências.
  */
-class BridgeCore(private val prefs: Prefs, val ip: String) {
+class BridgeCore(private val ctx: android.content.Context, private val prefs: Prefs, val ip: String) {
 
     companion object {
         const val HTTP_PORT = 8283
@@ -255,8 +255,12 @@ class BridgeCore(private val prefs: Prefs, val ip: String) {
     }
 
     private fun trigger(on: Boolean) {
+        AppLog.add("Alexa: ${if (on) "LIGAR" else "DESLIGAR"} \"${prefs.name}\"")
+        if (prefs.useBle) {
+            BleWorker.press(ctx, prefs, on)
+            return
+        }
         thread(isDaemon = true) {
-            AppLog.add("Alexa: ${if (on) "LIGAR" else "DESLIGAR"} \"${prefs.name}\"")
             val cmd = prefs.command.trim()
             if (cmd.isEmpty()) {
                 AppLog.add("(nenhum comando configurado)")
