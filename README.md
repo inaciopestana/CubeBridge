@@ -48,3 +48,9 @@ Notas:
 - O Cube aceita **uma conexão BLE por vez**: o S9 só conecta quando o Smart Life (em qualquer celular) não está conectado a ele.
 - O S9 precisa ficar a poucos metros do Cube.
 - No modo "clique" do CubeTouch (padrão), qualquer liga/desliga aperta o botão uma vez.
+
+### Sem o Tuya IoT: local_key pelo root
+Com o Smart Life instalado e logado (mesma conta) no S9: preencha só o **device_id** (Smart Life → Cube → Informações do dispositivo → "ID virtual")
+e toque em **Procurar local_key no Smart Life (root)**. O app lê (somente leitura) os dados do Smart Life e mostra no log
+`local_key candidata` e `uuid candidato`; se achar uma só, já preenche os campos. Cada candidata se confirma no **Testar BLE**
+(o pairing só passa com a chave certa).

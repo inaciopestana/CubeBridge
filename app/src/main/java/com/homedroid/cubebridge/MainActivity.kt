@@ -99,6 +99,18 @@ class MainActivity : Activity() {
             setOnClickListener { BleWorker.scan(this@MainActivity) }
         })
         add(Button(this).apply {
+            text = "Procurar local_key no Smart Life (root)"
+            setOnClickListener {
+                saveCfg()
+                KeyFinder.run(prefs) {
+                    runOnUiThread {
+                        keyEt.setText(prefs.localKey)
+                        uuidEt.setText(prefs.devUuid)
+                    }
+                }
+            }
+        })
+        add(Button(this).apply {
             text = "Testar BLE agora"
             setOnClickListener {
                 saveCfg()
