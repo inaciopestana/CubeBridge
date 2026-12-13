@@ -30,8 +30,10 @@ class MainActivity : Activity() {
     private lateinit var keyEt: EditText
     private lateinit var uuidEt: EditText
     private lateinit var dpEt: EditText
+    private lateinit var dedupeEt: EditText
     private lateinit var bleCb: CheckBox
     private lateinit var offCb: CheckBox
+    private lateinit var autoCb: CheckBox
     private lateinit var toggle: Button
 
     private val handler = Handler(Looper.getMainLooper())
@@ -83,6 +85,8 @@ class MainActivity : Activity() {
             isChecked = prefs.pressOff
         }
         add(offCb)
+        label("Ignorar comandos repetidos por (segundos)")
+        dedupeEt = field(prefs.dedupeSec.toString())
         label("MAC BLE do Cube (use Escanear)")
         macEt = field(prefs.bleMac)
         label("device_id (Tuya IoT)")
@@ -155,11 +159,12 @@ class MainActivity : Activity() {
         }
         add(toggle)
 
-        add(CheckBox(this).apply {
+        autoCb = CheckBox(this).apply {
             text = "Iniciar automaticamente no boot"
             isChecked = prefs.autostart
-            setOnCheckedChangeListener { _, c -> prefs.autostart = c }
-        })
+            setOnCheckedChangeListener { _, c -> prefs.autostart = c; Backup.save(this@MainActivity) }
+        }
+        add(autoCb)
 
         label("Log")
         logView = TextView(this).apply {
@@ -170,6 +175,9 @@ class MainActivity : Activity() {
         add(logView)
 
         setContentView(ScrollView(this).apply { addView(col) })
+
+        // Reinstalou? Se as configurações estão vazias e há backup, restaura.
+        Backup.restoreIfEmpty(prefs) { runOnUiThread { loadFields() } }
     }
 
     private fun saveCfg() {
@@ -183,6 +191,22 @@ class MainActivity : Activity() {
         prefs.localKey = keyEt.text.toString().trim()
         prefs.devUuid = uuidEt.text.toString().trim()
         prefs.dpId = dpEt.text.toString().trim().toIntOrNull() ?: 1
+        prefs.dedupeSec = dedupeEt.text.toString().trim().toIntOrNull() ?: 8
+        Backup.save(this)
+    }
+
+    private fun loadFields() {
+        nameEt.setText(prefs.name)
+        cmdEt.setText(prefs.command)
+        bleCb.isChecked = prefs.useBle
+        offCb.isChecked = prefs.pressOff
+        macEt.setText(prefs.bleMac)
+        devIdEt.setText(prefs.devId)
+        keyEt.setText(prefs.localKey)
+        uuidEt.setText(prefs.devUuid)
+        dpEt.setText(prefs.dpId.toString())
+        dedupeEt.setText(prefs.dedupeSec.toString())
+        autoCb.isChecked = prefs.autostart
     }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()

@@ -49,6 +49,20 @@ class Prefs(ctx: Context) {
         get() = sp.getInt("dpId", 1)
         set(v) { sp.edit().putInt("dpId", v).apply() }
 
+    /** Ignora comandos da Alexa que cheguem até N segundos depois do anterior (a Echo às vezes repete). */
+    var dedupeSec: Int
+        get() = sp.getInt("dedupeSec", 8)
+        set(v) { sp.edit().putInt("dedupeSec", v).apply() }
+
+    /** Restaura valores de um backup (inclui o sufixo que define a identidade na Alexa). */
+    fun importRaw(strings: Map<String, String>, bools: Map<String, Boolean>, ints: Map<String, Int>) {
+        val e = sp.edit()
+        strings.forEach { (k, v) -> e.putString(k, v) }
+        bools.forEach { (k, v) -> e.putBoolean(k, v) }
+        ints.forEach { (k, v) -> e.putInt(k, v) }
+        e.apply()
+    }
+
     private val suffix: String
         get() {
             val cur = sp.getString("sfx", null)

@@ -237,6 +237,7 @@ class BridgeCore(private val ctx: android.content.Context, private val prefs: Pr
 
     private fun setState(out: OutputStream, id: String, body: String) {
         val j = try { JSONObject(body) } catch (_: Exception) { JSONObject() }
+        AppLog.add("PUT /lights/$id/state $body")
         val res = JSONArray()
         if (j.has("on")) {
             val on = j.optBoolean("on")
@@ -254,8 +255,20 @@ class BridgeCore(private val ctx: android.content.Context, private val prefs: Pr
         send(out, "application/json", js(res))
     }
 
+    @Volatile private var lastTrigger = 0L
+
     private fun trigger(on: Boolean) {
-        AppLog.add("Alexa: ${if (on) "LIGAR" else "DESLIGAR"} \"${prefs.name}\"")
+        val now = System.currentTimeMillis()
+        val label = if (on) "LIGAR" else "DESLIGAR"
+        synchronized(this) {
+            val ago = now - lastTrigger
+            if (ago < prefs.dedupeSec * 1000L) {
+                AppLog.add("Alexa: $label IGNORADO (repetido, ${ago / 1000.0}s após o anterior)")
+                return
+            }
+            lastTrigger = now
+        }
+        AppLog.add("Alexa: $label \"${prefs.name}\"")
         if (prefs.useBle) {
             BleWorker.press(ctx, prefs, on)
             return
