@@ -145,6 +145,10 @@ class MainActivity : Activity() {
         })
 
         add(Button(this).apply {
+            text = "Restaurar backup (root)"
+            setOnClickListener { Backup.restore(prefs) { runOnUiThread { loadFields() } } }
+        })
+        add(Button(this).apply {
             text = "Salvar"
             setOnClickListener { saveCfg(); toast("Salvo") }
         })
@@ -162,7 +166,7 @@ class MainActivity : Activity() {
         autoCb = CheckBox(this).apply {
             text = "Iniciar automaticamente no boot"
             isChecked = prefs.autostart
-            setOnCheckedChangeListener { _, c -> prefs.autostart = c; Backup.save(this@MainActivity) }
+            setOnCheckedChangeListener { _, c -> prefs.autostart = c; Backup.save(this@MainActivity, prefs) }
         }
         add(autoCb)
 
@@ -192,7 +196,7 @@ class MainActivity : Activity() {
         prefs.devUuid = uuidEt.text.toString().trim()
         prefs.dpId = dpEt.text.toString().trim().toIntOrNull() ?: 1
         prefs.dedupeSec = dedupeEt.text.toString().trim().toIntOrNull() ?: 8
-        Backup.save(this)
+        Backup.save(this, prefs)
     }
 
     private fun loadFields() {
